@@ -36,7 +36,9 @@ onUnmounted(() => window.removeEventListener('keydown', closeMenuOnEscape))
           <path fill="currentColor" d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
         </svg>
       </button>
-      <span class="app-bar__title">Disc Wolf</span>
+      <RouterLink class="app-bar__title" :to="{ name: 'Landing' }" @click="navigationDrawerOpen = false">
+        Disc Wolf
+      </RouterLink>
     </div>
   </header>
   <nav
@@ -44,7 +46,15 @@ onUnmounted(() => window.removeEventListener('keydown', closeMenuOnEscape))
     v-show="navigationDrawerOpen"
     class="navigation-drawer"
     aria-label="Main navigation"
-  ></nav>
+  >
+    <RouterLink
+      class="navigation-drawer__link"
+      :to="{ name: 'Landing' }"
+      @click="navigationDrawerOpen = false"
+    >
+      Start or reopen a round
+    </RouterLink>
+  </nav>
   <main class="page-container">
     <RouterView />
   </main>
@@ -74,6 +84,18 @@ onUnmounted(() => window.removeEventListener('keydown', closeMenuOnEscape))
   color: var(--color-text);
   font-size: var(--font-size-xl);
   font-weight: 700;
+  text-decoration: none;
+}
+
+.navigation-drawer__link {
+  display: block;
+  margin: var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.navigation-drawer__link:hover {
+  background: var(--color-surface-subtle);
 }
 
 .app-bar__menu {
