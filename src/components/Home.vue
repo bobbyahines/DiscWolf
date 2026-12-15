@@ -67,8 +67,7 @@ async function openRound() {
     </form>
 
     <p class="scope-note">
-      Four-player setup and round rules are saved as you edit. Hole play and scoring are not
-      available yet.
+      Round setup and hole drafts are saved in this browser as you edit.
     </p>
   </section>
 </template>

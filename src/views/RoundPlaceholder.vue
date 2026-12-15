@@ -18,6 +18,70 @@ const currentWolf = computed(() => {
   const wolfPlayerId = current?.holes[current.activeHoleNumber - 1]?.wolfPlayerId
   return current?.players.find((player) => player.id === wolfPlayerId)?.name ?? 'Not available'
 })
+const scorecardHoles = computed(() => {
+  const current = round.value
+  if (!current || current.status !== 'complete') return []
+
+  const totals: Record<string, number> = Object.fromEntries(
+    current.players.map((player) => [player.id, 0]),
+  )
+
+  return current.holes.map((hole) => {
+    for (const player of current.players) {
+      totals[player.id] =
+        (totals[player.id] ?? 0) + (hole.outcome?.pointsAwarded[player.id] ?? 0)
+    }
+
+    return { hole, runningTotals: { ...totals } }
+  })
+})
+const finalScorecardHole = computed(() => scorecardHoles.value[scorecardHoles.value.length - 1])
+const hasSettlement = computed(
+  () => round.value?.rules?.pointCashValue !== null && round.value?.rules?.pointCashValue !== undefined,
+)
+const settlementFormatter = new Intl.NumberFormat(undefined, {
+  style: 'currency',
+  currency: 'USD',
+})
+
+function choiceLabel(hole: (typeof scorecardHoles.value)[number]['hole']) {
+  if (hole.choice === 'partner') {
+    const partner = round.value?.players.find((player) => player.id === hole.partnerPlayerId)
+    return partner ? `Partner: ${partner.name}` : 'Partner'
+  }
+  if (hole.choice === 'blind') return 'Blind'
+  if (hole.choice === 'solo') return 'Solo'
+  return 'Not selected'
+}
+
+function outcomeLabel(hole: (typeof scorecardHoles.value)[number]['hole']) {
+  const labels = {
+    'wolf-team': 'Wolf team wins',
+    opponents: 'Opponents win',
+    wolf: 'Wolf wins',
+    tie: 'Tie',
+  } as const
+  return hole.outcome ? labels[hole.outcome.winningSide] : 'Pending'
+}
+
+function carryoverLabel(hole: (typeof scorecardHoles.value)[number]['hole']) {
+  const points = hole.outcome?.carryoverPoints ?? 0
+  if (points === 0) return 'None'
+  if (hole.outcome?.isCarryoverApplied) return `${points} points applied`
+  if (hole.holeNumber === 18) return `${points} points unresolved — not awarded`
+  return `${points} points carried forward`
+}
+
+function settlement(total: number) {
+  const pointCashValue = round.value?.rules?.pointCashValue
+  if (pointCashValue === null || pointCashValue === undefined) return '—'
+  return settlementFormatter.format(total * pointCashValue)
+}
+
+async function editHole(holeNumber: number) {
+  if (!round.value || !roundsStore.selectHole(round.value.id, holeNumber)) return
+  await router.push({ name: 'PlayPlaceholder', query: { sessionId: round.value.id } })
+}
 
 watch(
   [sessionId, isScorecard],
@@ -53,27 +117,144 @@ watch(
 </script>
 
 <template>
-  <section v-if="round && !routeError" class="content-narrow card placeholder-card">
-    <p class="eyebrow">{{ isScorecard ? 'Scorecard' : 'Round in progress' }}</p>
-    <h1>{{ isScorecard ? 'Scorecard coming later' : 'Hole play coming later' }}</h1>
-    <p v-if="isScorecard">
-      This completed round is saved and has not been changed. The full scorecard is not implemented
-      yet.
-    </p>
-    <p v-else>
+  <section
+    v-if="round && !routeError && isScorecard && round.status === 'complete'"
+    class="scorecard-page"
+  >
+    <header class="scorecard-heading">
+      <p class="eyebrow">Completed round</p>
+      <h1>Round scorecard</h1>
+      <p>Session: <strong>{{ round.id }}</strong></p>
+    </header>
+
+    <section class="card scorecard-summary" aria-labelledby="final-totals-heading">
+      <h2 id="final-totals-heading">Final points</h2>
+      <ul class="final-totals">
+        <li v-for="player in round.players" :key="player.id">
+          <strong>{{ player.name }}</strong>
+          <span>{{ finalScorecardHole?.runningTotals[player.id] ?? 0 }} points</span>
+          <span v-if="hasSettlement">
+            Settlement projection: {{ settlement(finalScorecardHole?.runningTotals[player.id] ?? 0) }}
+          </span>
+        </li>
+      </ul>
+      <p v-if="hasSettlement" class="settlement-note">
+        Settlement is a projection based on each player's final points and the configured USD
+        value per point.
+      </p>
+    </section>
+
+    <p v-if="roundsStore.error" class="message status-error" role="alert">{{ roundsStore.error }}</p>
+    <div
+      class="table-scroll scorecard-scroll"
+      role="region"
+      aria-label="Scrollable 18-hole scorecard"
+      tabindex="0"
+    >
+      <table class="scorecard-table">
+        <caption class="visually-hidden">
+          Gross scores, hole points, running totals, Wolf rotation, and results for all 18 holes.
+        </caption>
+        <thead>
+          <tr>
+            <th class="scorecard-sticky-column" scope="col">Player / hole detail</th>
+            <th v-for="entry in scorecardHoles" :key="entry.hole.holeNumber" scope="col">
+              Hole {{ entry.hole.holeNumber }}
+            </th>
+            <th scope="col">Final points</th>
+            <th v-if="hasSettlement" scope="col">Settlement projection</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th class="scorecard-sticky-column scorecard-detail-label" scope="row">Edit hole</th>
+            <td v-for="entry in scorecardHoles" :key="`edit-${entry.hole.holeNumber}`">
+              <button type="button" class="button-outline" @click="editHole(entry.hole.holeNumber)">
+                Edit hole {{ entry.hole.holeNumber }}
+              </button>
+            </td>
+            <td :colspan="hasSettlement ? 2 : 1">-</td>
+          </tr>
+          <tr>
+            <th class="scorecard-sticky-column scorecard-detail-label" scope="row">Wolf</th>
+            <td v-for="entry in scorecardHoles" :key="`wolf-${entry.hole.holeNumber}`">
+              {{
+                round.players.find((player) => player.id === entry.hole.wolfPlayerId)?.name ??
+                'Unknown'
+              }}
+            </td>
+            <td :colspan="hasSettlement ? 2 : 1">-</td>
+          </tr>
+          <tr>
+            <th class="scorecard-sticky-column scorecard-detail-label" scope="row">Choice</th>
+            <td v-for="entry in scorecardHoles" :key="`choice-${entry.hole.holeNumber}`">
+              {{ choiceLabel(entry.hole) }}
+            </td>
+            <td :colspan="hasSettlement ? 2 : 1">-</td>
+          </tr>
+          <tr>
+            <th class="scorecard-sticky-column scorecard-detail-label" scope="row">Outcome</th>
+            <td v-for="entry in scorecardHoles" :key="`outcome-${entry.hole.holeNumber}`">
+              {{ outcomeLabel(entry.hole) }}
+            </td>
+            <td :colspan="hasSettlement ? 2 : 1">-</td>
+          </tr>
+          <tr>
+            <th class="scorecard-sticky-column scorecard-detail-label" scope="row">Carryover</th>
+            <td v-for="entry in scorecardHoles" :key="`carryover-${entry.hole.holeNumber}`">
+              {{ carryoverLabel(entry.hole) }}
+            </td>
+            <td :colspan="hasSettlement ? 2 : 1">-</td>
+          </tr>
+          <tr v-for="player in round.players" :key="player.id">
+            <th class="scorecard-sticky-column scorecard-player" scope="row">
+              {{ player.name }}
+            </th>
+            <td v-for="entry in scorecardHoles" :key="`${player.id}-${entry.hole.holeNumber}`">
+              <span class="scorecard-cell-line">
+                <span>Gross</span>
+                <strong>{{ entry.hole.grossScores[player.id] }}</strong>
+              </span>
+              <span class="scorecard-cell-line">
+                <span>Hole points</span>
+                <strong>{{ entry.hole.outcome?.pointsAwarded[player.id] ?? 0 }}</strong>
+              </span>
+              <span class="scorecard-cell-line">
+                <span>Running total</span>
+                <strong>{{ entry.runningTotals[player.id] ?? 0 }}</strong>
+              </span>
+            </td>
+            <td class="scorecard-total">
+              {{ finalScorecardHole?.runningTotals[player.id] ?? 0 }}
+            </td>
+            <td v-if="hasSettlement" class="scorecard-total">
+              {{ settlement(finalScorecardHole?.runningTotals[player.id] ?? 0) }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <RouterLink class="button button-outline scorecard-back-link" :to="{ name: 'Landing' }">
+      Back to landing
+    </RouterLink>
+  </section>
+
+  <section
+    v-else-if="round && !routeError && !isScorecard"
+    class="content-narrow card placeholder-card"
+  >
+    <p class="eyebrow">Round in progress</p>
+    <h1>Hole play coming later</h1>
+    <p>
       This round is saved and has not been changed. Hole entry, scoring, and running totals are not
       implemented yet.
     </p>
     <dl class="round-details">
       <div><dt>Session</dt><dd>{{ round.id }}</dd></div>
       <div><dt>Players</dt><dd>{{ round.players.map((player) => player.name).join(', ') }}</dd></div>
-      <div v-if="!isScorecard">
-        <dt>Next hole</dt><dd>{{ round.activeHoleNumber }}</dd>
-      </div>
-      <div v-if="!isScorecard">
-        <dt>Current Wolf</dt>
-        <dd>{{ currentWolf }}</dd>
-      </div>
+      <div><dt>Next hole</dt><dd>{{ round.activeHoleNumber }}</dd></div>
+      <div><dt>Current Wolf</dt><dd>{{ currentWolf }}</dd></div>
     </dl>
     <RouterLink class="button button-outline" :to="{ name: 'Landing' }">Back to landing</RouterLink>
   </section>
@@ -88,6 +269,24 @@ watch(
 </template>
 
 <style scoped>
+.scorecard-page {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.scorecard-heading > * {
+  margin-bottom: var(--space-2);
+}
+
+.scorecard-heading > :last-child {
+  margin-bottom: 0;
+}
+
+.scorecard-heading p,
+.scorecard-summary p {
+  margin-bottom: 0;
+}
+
 .placeholder-card {
   display: grid;
   gap: var(--space-3);
@@ -124,6 +323,114 @@ watch(
 
 .round-details dd {
   margin: 0;
+}
+
+.scorecard-summary {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.scorecard-summary h2 {
+  margin-bottom: 0;
+}
+
+.final-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.final-totals li {
+  display: grid;
+  gap: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  background: var(--color-surface-subtle);
+}
+
+.settlement-note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.scorecard-scroll {
+  max-height: min(70vh, 48rem);
+}
+
+.scorecard-table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.scorecard-table th,
+.scorecard-table td {
+  min-width: 8rem;
+  vertical-align: top;
+  white-space: normal;
+}
+
+.scorecard-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-width: 7rem;
+  background: var(--color-surface-subtle);
+}
+
+.scorecard-table .scorecard-sticky-column {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 9rem;
+  background: var(--color-surface);
+}
+
+.scorecard-table thead .scorecard-sticky-column {
+  z-index: 3;
+  background: var(--color-surface-subtle);
+}
+
+.scorecard-table .scorecard-detail-label {
+  background: var(--color-surface-subtle);
+}
+
+.scorecard-table .scorecard-player,
+.scorecard-table .scorecard-total {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.scorecard-cell-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.scorecard-cell-line + .scorecard-cell-line {
+  margin-top: var(--space-1);
+}
+
+.scorecard-cell-line > span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.scorecard-back-link {
+  justify-self: start;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
 @media (max-width: 380px) {

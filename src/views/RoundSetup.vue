@@ -390,7 +390,7 @@ function displayTieRule(value: string) {
           <div><dt>Carryover cap</dt><dd>{{ displayOrUnset(draft.maxCarryover) }}</dd></div>
           <div><dt>Scoring</dt><dd>Gross only</dd></div>
         </dl>
-        <p>Starting begins an 18-hole round. Hole play and scoring are not implemented yet.</p>
+        <p>Starting begins an 18-hole round with these rules.</p>
         <label class="confirmation-option" for="confirm-start">
           <input
             id="confirm-start"

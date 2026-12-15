@@ -42,6 +42,13 @@ export interface HoleOutcome {
   carryoverPoints: number
   pointsAwarded: Record<string, number>
   isCarryoverApplied: boolean
+  basePointsAwarded?: Record<string, number>
+}
+
+export interface HoleDraft {
+  choice: HoleChoice | null
+  partnerPlayerId: string | null
+  grossScores: Record<string, string>
 }
 
 export interface Hole {
@@ -52,6 +59,7 @@ export interface Hole {
   grossScores: Record<string, number>
   status: 'pending' | 'complete'
   outcome: HoleOutcome | null
+  draft?: HoleDraft
 }
 
 export interface Round {
@@ -373,7 +381,27 @@ function isValidOutcome(value: unknown): value is HoleOutcome {
       value.winningSide === 'tie') &&
     isNonnegativeInteger(value.carryoverPoints) &&
     Object.values(value.pointsAwarded).every(isNonnegativeInteger) &&
+    (value.basePointsAwarded === undefined ||
+      (isRecord(value.basePointsAwarded) &&
+        Object.values(value.basePointsAwarded).every(isNonnegativeInteger))) &&
     typeof value.isCarryoverApplied === 'boolean'
+  )
+}
+
+function isValidHoleDraft(value: unknown, playerIds: Set<string>, wolfPlayerId: string): boolean {
+  if (!isRecord(value) || !isRecord(value.grossScores)) return false
+  return (
+    (value.choice === null ||
+      value.choice === 'partner' ||
+      value.choice === 'solo' ||
+      value.choice === 'blind') &&
+    (value.partnerPlayerId === null ||
+      (typeof value.partnerPlayerId === 'string' &&
+        playerIds.has(value.partnerPlayerId) &&
+        value.partnerPlayerId !== wolfPlayerId)) &&
+    Object.entries(value.grossScores).every(
+      ([id, score]) => playerIds.has(id) && typeof score === 'string',
+    )
   )
 }
 
@@ -383,6 +411,9 @@ function isValidHole(value: unknown, roundPlayers: Player[], index: number): val
   return (
     value.holeNumber === index + 1 &&
     value.wolfPlayerId === getWolfPlayerId(roundPlayers, index + 1) &&
+    (value.draft === undefined ||
+      (value.status === 'pending' &&
+        isValidHoleDraft(value.draft, playerIds, getWolfPlayerId(roundPlayers, index + 1)))) &&
     (value.choice === null ||
       value.choice === 'partner' ||
       value.choice === 'solo' ||

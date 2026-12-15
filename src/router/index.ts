@@ -16,7 +16,7 @@ const router = createRouter({
     {
       path: '/play',
       name: 'PlayPlaceholder',
-      component: () => import('@/views/RoundPlaceholder.vue'),
+      component: () => import('@/views/RoundPlay.vue'),
     },
     {
       path: '/scorecard',

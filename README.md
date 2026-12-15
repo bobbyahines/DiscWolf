@@ -1,6 +1,19 @@
-# .
+# Disc Wolf
 
-This template should help get you started developing with Vue 3 in Vite.
+A local, four-player Disc Wolf scorecard built with Vue 3 and Vite.
+
+## Recording a round
+
+Create a session and configure the players and rules. On each hole, select the
+Wolf's partner, Solo, or Blind, enter each player's gross strokes (1–100), and
+confirm the hole. Blind must be selected before scores are entered. Drafts are
+saved locally and do not award points until confirmation.
+
+After confirming a hole, review its outcome and running totals before
+continuing. The completed scorecard lets you reopen and correct any hole;
+reconfirming it recalculates subsequent results and carryover. Session data is
+available only in the same browser profile while its local storage remains
+available.
 
 ## Recommended IDE Setup
 
