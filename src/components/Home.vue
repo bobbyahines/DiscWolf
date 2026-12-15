@@ -76,6 +76,10 @@ async function openRound() {
 .landing-card {
   display: grid;
   gap: var(--space-3);
+  border-top: 4px solid var(--color-highlight);
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--color-highlight) 12%, transparent), transparent 18rem),
+    linear-gradient(145deg, color-mix(in srgb, var(--color-primary) 7%, var(--color-surface)), var(--color-surface) 55%);
 }
 
 .landing-card h1,
@@ -84,7 +88,7 @@ async function openRound() {
 }
 
 .eyebrow {
-  color: var(--color-primary);
+  color: var(--color-secondary-ink);
   font-size: var(--font-size-sm);
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -101,6 +105,11 @@ async function openRound() {
 .scope-note {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+}
+
+.scope-note {
+  border-left: 3px solid var(--color-primary);
+  padding-left: var(--space-3);
 }
 
 .field-help {

@@ -65,8 +65,9 @@ onUnmounted(() => window.removeEventListener('keydown', closeMenuOnEscape))
   position: sticky;
   top: 0;
   z-index: 10;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-highlight) 44%, var(--color-border));
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  backdrop-filter: blur(16px);
   box-shadow: var(--shadow-sm);
 }
 
@@ -78,13 +79,19 @@ onUnmounted(() => window.removeEventListener('keydown', closeMenuOnEscape))
   max-width: var(--content-width);
   margin-inline: auto;
   padding-inline: var(--space-4);
+  min-height: 4.25rem;
 }
 
 .app-bar__title {
-  color: var(--color-text);
+  color: var(--color-primary-ink);
   font-size: var(--font-size-xl);
   font-weight: 700;
   text-decoration: none;
+  letter-spacing: -0.035em;
+}
+
+.app-bar__title:hover {
+  color: var(--color-highlight-ink);
 }
 
 .navigation-drawer__link {
@@ -110,6 +117,10 @@ onUnmounted(() => window.removeEventListener('keydown', closeMenuOnEscape))
   color: var(--color-text);
 }
 
+.app-bar__menu:hover {
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+
 .app-bar__menu svg {
   width: 24px;
 }
@@ -119,9 +130,16 @@ onUnmounted(() => window.removeEventListener('keydown', closeMenuOnEscape))
   inset: 0 auto 0 0;
   z-index: 9;
   width: min(18rem, 85vw);
-  border-right: 1px solid var(--color-border);
-  background: var(--color-surface);
+  border-right: 1px solid color-mix(in srgb, var(--color-primary) 36%, var(--color-border));
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--color-primary) 10%, var(--color-surface)), var(--color-surface) 42%);
   box-shadow: var(--shadow-md);
+}
+
+.navigation-drawer__link.router-link-active {
+  background: color-mix(in srgb, var(--color-highlight) 14%, var(--color-surface));
+  color: var(--color-highlight-ink);
+  font-weight: 700;
 }
 
 @media (min-width: 640px) {

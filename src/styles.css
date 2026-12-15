@@ -10,10 +10,13 @@
   --color-border: #6D7398;
   --color-primary: #00B5AD;
   --color-primary-foreground: #141B4D;
+  --color-primary-ink: color-mix(in srgb, var(--color-primary) 55%, var(--color-text));
   --color-secondary: #FF7A2F;
   --color-secondary-foreground: #141B4D;
+  --color-secondary-ink: color-mix(in srgb, var(--color-secondary) 55%, var(--color-text));
   --color-highlight: #FF2D95;
   --color-highlight-foreground: #141B4D;
+  --color-highlight-ink: color-mix(in srgb, var(--color-highlight) 55%, var(--color-text));
   --color-focus: #72F1E8;
   --color-error: #FFB4B4;
   --color-error-surface: #4B2032;
@@ -157,7 +160,10 @@ body {
   min-height: 100vh;
   margin: 0;
   overflow-wrap: break-word;
-  background: var(--color-background);
+  background:
+    radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--color-primary) 11%, transparent), transparent 34rem),
+    radial-gradient(ellipse at 100% 14%, color-mix(in srgb, var(--color-highlight) 9%, transparent), transparent 32rem),
+    var(--color-background);
   color: var(--color-text);
   font-size: var(--font-size-base);
   line-height: var(--line-height-base);
@@ -218,12 +224,14 @@ p {
 }
 
 a {
-  color: var(--color-primary);
+  color: var(--color-primary-ink);
   text-decoration-thickness: 0.08em;
   text-underline-offset: 0.18em;
+  transition: color 120ms ease;
 }
 
 a:hover {
+  color: var(--color-highlight-ink);
   text-decoration-thickness: 0.12em;
 }
 
@@ -248,15 +256,19 @@ a:hover {
 
 .card,
 .surface {
-  border: 1px solid var(--color-border);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 34%, var(--color-border));
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--color-primary) 5%, var(--color-surface)),
+    var(--color-surface) 52%
+  );
+  box-shadow: var(--shadow-md);
   padding: var(--space-4);
 }
 
 .surface-subtle {
-  background: var(--color-surface-subtle);
+  background: color-mix(in srgb, var(--color-highlight) 7%, var(--color-surface-subtle));
 }
 
 .button,
@@ -278,6 +290,7 @@ button,
   transition:
     background-color 120ms ease,
     border-color 120ms ease,
+    box-shadow 120ms ease,
     transform 120ms ease;
 }
 
@@ -287,6 +300,7 @@ button:hover,
 [type="submit"]:hover,
 [type="reset"]:hover {
   filter: brightness(1.08);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--color-primary) 24%, transparent);
 }
 
 .button:active,
@@ -317,10 +331,24 @@ button:disabled,
   color: var(--color-secondary-foreground);
 }
 
+.button-highlight,
+.highlight {
+  border-color: var(--color-highlight);
+  background: var(--color-highlight);
+  color: var(--color-highlight-foreground);
+}
+
 .button-outline,
 .outline {
-  border-color: var(--color-border);
-  background: transparent;
+  border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border));
+  background: color-mix(in srgb, var(--color-primary) 6%, transparent);
+  color: var(--color-text);
+}
+
+.button-outline:hover,
+.outline:hover {
+  border-color: var(--color-highlight);
+  background: color-mix(in srgb, var(--color-highlight) 12%, transparent);
   color: var(--color-text);
 }
 
@@ -356,7 +384,14 @@ textarea::placeholder {
 input:hover,
 select:hover,
 textarea:hover {
-  border-color: var(--color-text);
+  border-color: var(--color-primary);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--color-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-focus) 24%, transparent);
 }
 
 input:disabled,
@@ -418,8 +453,9 @@ fieldset {
   width: 100%;
   max-width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--color-border);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 34%, var(--color-border));
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
   -webkit-overflow-scrolling: touch;
 }
 
@@ -439,8 +475,12 @@ td {
 }
 
 thead th {
-  background: var(--color-surface-subtle);
+  background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface-subtle));
   font-weight: 700;
+}
+
+tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--color-highlight) 4%, var(--color-surface));
 }
 
 tbody tr:last-child th,

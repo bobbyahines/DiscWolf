@@ -480,12 +480,17 @@ function displayTieRule(value: string) {
   margin-bottom: var(--space-2);
 }
 
+.setup-heading {
+  border-left: 4px solid var(--color-secondary);
+  padding-left: var(--space-4);
+}
+
 .setup-heading > :last-child {
   margin-bottom: 0;
 }
 
 .eyebrow {
-  color: var(--color-primary);
+  color: var(--color-secondary-ink);
   font-size: var(--font-size-sm);
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -500,7 +505,12 @@ function displayTieRule(value: string) {
 
 .step-progress {
   margin: 0;
-  color: var(--color-text-muted);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 35%, var(--color-border));
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--color-primary) 9%, var(--color-surface));
+  color: var(--color-text);
   font-weight: 700;
 }
 
@@ -513,6 +523,10 @@ function displayTieRule(value: string) {
 .setup-section h2,
 .setup-section p {
   margin-bottom: 0;
+}
+
+.setup-section h2 {
+  color: var(--color-primary-ink);
 }
 
 .player-grid,
@@ -545,7 +559,28 @@ function displayTieRule(value: string) {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  background: color-mix(in srgb, var(--color-surface-subtle) 62%, transparent);
   font-weight: 500;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.choice-option:has(input:checked),
+.confirmation-option:has(input:checked) {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 13%, var(--color-surface));
+  box-shadow: inset 3px 0 var(--color-primary);
+}
+
+.choice-option:has(input:focus-visible),
+.confirmation-option:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .choice-option input,
@@ -579,6 +614,13 @@ function displayTieRule(value: string) {
   display: grid;
   grid-template-columns: minmax(9rem, 0.7fr) minmax(0, 1fr);
   gap: var(--space-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-primary) 18%, var(--color-border));
+  padding-bottom: var(--space-2);
+}
+
+.rules-summary > div:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 
 .rules-summary dt {

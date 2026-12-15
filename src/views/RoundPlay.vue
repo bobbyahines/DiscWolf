@@ -259,18 +259,135 @@ async function showScorecard() {
 </template>
 
 <style scoped>
-.play-page, .play-section { display: grid; gap: var(--space-4); }
-.play-section p, .play-section h2, .hole-context p, header p { margin-bottom: 0; }
-.eyebrow { color: var(--color-primary); font-size: var(--font-size-sm); font-weight: 700; text-transform: uppercase; }
-legend { font-size: var(--font-size-lg); font-weight: 700; margin-bottom: var(--space-2); }
-.hole-context { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); align-items: end; gap: var(--space-3); }
-.hole-context .form-field, .play-section fieldset, .scores-grid .form-field { margin-bottom: 0; }
-.view-switcher, .choice-row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
-.choice-row { margin-top: var(--space-2); }
-.scores-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-2); }
-.choice { display: flex; align-items: center; gap: var(--space-2); }
-.choice input { width: 1.25rem; min-width: 1.25rem; min-height: 1.25rem; accent-color: var(--color-primary); }
-.help { color: var(--color-text-muted); font-size: var(--font-size-sm); }
-.totals { margin: 0; padding-left: var(--space-6); }
-.actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.play-page,
+.play-section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.play-page > header {
+  border-left: 4px solid var(--color-secondary);
+  padding-left: var(--space-4);
+}
+
+.play-section p,
+.play-section h2,
+.hole-context p,
+header p {
+  margin-bottom: 0;
+}
+
+.eyebrow {
+  color: var(--color-secondary-ink);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+legend {
+  margin-bottom: var(--space-2);
+  color: var(--color-primary-ink);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+.hole-context {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: end;
+  gap: var(--space-3);
+  border-left: 4px solid var(--color-highlight);
+}
+
+.hole-context .form-field,
+.play-section fieldset,
+.scores-grid .form-field {
+  margin-bottom: 0;
+}
+
+.view-switcher,
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.choice-row {
+  margin-top: var(--space-2);
+}
+
+.scores-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--color-surface-subtle) 62%, transparent);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.choice:has(input:checked) {
+  border-color: var(--color-highlight);
+  background: color-mix(in srgb, var(--color-highlight) 14%, var(--color-surface));
+  box-shadow: inset 3px 0 var(--color-highlight);
+}
+
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.choice input {
+  width: 1.25rem;
+  min-width: 1.25rem;
+  min-height: 1.25rem;
+  accent-color: var(--color-highlight);
+}
+
+.help {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.totals {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.totals li {
+  border-left: 3px solid var(--color-primary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-subtle));
+}
+
+.totals li:nth-child(even) {
+  border-left-color: var(--color-highlight);
+  background: color-mix(in srgb, var(--color-highlight) 8%, var(--color-surface-subtle));
+}
+
+.totals span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
 </style>

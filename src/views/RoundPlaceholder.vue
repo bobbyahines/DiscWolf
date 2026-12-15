@@ -294,6 +294,11 @@ watch(
   margin-bottom: var(--space-2);
 }
 
+.scorecard-heading {
+  border-left: 4px solid var(--color-highlight);
+  padding-left: var(--space-4);
+}
+
 .scorecard-heading > :last-child {
   margin-bottom: 0;
 }
@@ -314,7 +319,7 @@ watch(
 }
 
 .eyebrow {
-  color: var(--color-primary);
+  color: var(--color-secondary-ink);
   font-size: var(--font-size-sm);
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -378,10 +383,26 @@ watch(
 .final-totals li {
   display: grid;
   gap: var(--space-1);
-  border: 1px solid var(--color-border);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 38%, var(--color-border));
+  border-top: 3px solid var(--color-primary);
   border-radius: var(--radius-md);
   padding: var(--space-3);
-  background: var(--color-surface-subtle);
+  background: color-mix(in srgb, var(--color-primary) 7%, var(--color-surface-subtle));
+}
+
+.final-totals li:nth-child(even) {
+  border-color: color-mix(in srgb, var(--color-highlight) 42%, var(--color-border));
+  border-top-color: var(--color-highlight);
+  background: color-mix(in srgb, var(--color-highlight) 8%, var(--color-surface-subtle));
+}
+
+.final-totals li > strong {
+  color: var(--color-primary-ink);
+  font-size: var(--font-size-lg);
+}
+
+.final-totals li:nth-child(even) > strong {
+  color: var(--color-highlight-ink);
 }
 
 .settlement-note {
@@ -410,7 +431,7 @@ watch(
   top: 0;
   z-index: 2;
   min-width: 7rem;
-  background: var(--color-surface-subtle);
+  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-subtle));
 }
 
 .scorecard-table .scorecard-sticky-column {
@@ -423,11 +444,11 @@ watch(
 
 .scorecard-table thead .scorecard-sticky-column {
   z-index: 3;
-  background: var(--color-surface-subtle);
+  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-subtle));
 }
 
 .scorecard-table .scorecard-detail-label {
-  background: var(--color-surface-subtle);
+  background: color-mix(in srgb, var(--color-highlight) 10%, var(--color-surface-subtle));
 }
 
 .scorecard-table .scorecard-player,
