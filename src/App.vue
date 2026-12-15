@@ -1,11 +1,110 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { storeToRefs } from 'pinia'
+import { useAppStore } from '@/stores/app'
+import { onMounted, onUnmounted, ref } from 'vue'
+import { RouterView } from 'vue-router'
+
+const appStore = useAppStore()
+const { navigationDrawerOpen } = storeToRefs(appStore)
+
+const menuButton = ref<HTMLButtonElement | null>(null)
+
+function closeMenuOnEscape(event: KeyboardEvent) {
+  if (event.key === 'Escape' && navigationDrawerOpen.value) {
+    navigationDrawerOpen.value = false
+    menuButton.value?.focus()
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', closeMenuOnEscape))
+onUnmounted(() => window.removeEventListener('keydown', closeMenuOnEscape))
+</script>
 
 <template>
-  <h1>You did it!</h1>
-  <p>
-    Visit <a href="https://vuejs.org/" target="_blank" rel="noopener">vuejs.org</a> to read the
-    documentation
-  </p>
+  <header class="app-bar">
+    <div class="app-bar__content">
+      <button
+        ref="menuButton"
+        class="app-bar__menu"
+        type="button"
+        aria-label="Navigation menu"
+        aria-controls="navigation-drawer"
+        :aria-expanded="navigationDrawerOpen"
+        @click="navigationDrawerOpen = !navigationDrawerOpen"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
+        </svg>
+      </button>
+      <span class="app-bar__title">Disc Wolf</span>
+    </div>
+  </header>
+  <nav
+    id="navigation-drawer"
+    v-show="navigationDrawerOpen"
+    class="navigation-drawer"
+    aria-label="Main navigation"
+  ></nav>
+  <main class="page-container">
+    <RouterView />
+  </main>
 </template>
 
-<style scoped></style>
+<style scoped>
+.app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.app-bar__content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--content-width);
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+
+.app-bar__title {
+  color: var(--color-text);
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+}
+
+.app-bar__menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  min-width: var(--control-height);
+  border-color: transparent;
+  padding: var(--space-2);
+  background: transparent;
+  color: var(--color-text);
+}
+
+.app-bar__menu svg {
+  width: 24px;
+}
+
+.navigation-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 9;
+  width: min(18rem, 85vw);
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+
+@media (min-width: 640px) {
+  .app-bar__content {
+    padding-inline: var(--space-6);
+  }
+}
+</style>
