@@ -97,14 +97,22 @@ describe('round scorecard', () => {
     route.name = 'ScorecardPlaceholder'
   })
 
-  it('shows all hole details, gross scores, points, and running totals', () => {
+  it('shows totals separately from all hole details, scores, points, and running totals', async () => {
     const wrapper = mountScorecard(createCompleteRound())
+    expect(wrapper.find('h1').text()).toBe('Round scorecard')
+    expect(wrapper.find('.final-totals').text()).toContain('19 points')
+    expect(wrapper.find('.final-totals').text()).toContain(
+      new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(9.5),
+    )
+    expect(wrapper.find('table').exists()).toBe(false)
+    await wrapper.findAll('nav button')[1]!.trigger('click')
+    expect(wrapper.find('.final-totals').exists()).toBe(false)
+    expect(wrapper.findAll('nav button')[1]!.attributes('aria-pressed')).toBe('true')
     const table = wrapper.find('table')
     const playerOneRow = table
       .findAll('tbody tr')
       .find((row) => row.find('th').text() === 'Player 1')
 
-    expect(wrapper.find('h1').text()).toBe('Round scorecard')
     expect(table.findAll('thead th')).toHaveLength(21)
     expect(wrapper.text()).toContain('Wolf team wins')
     expect(wrapper.text()).toContain('Tie')
@@ -117,22 +125,23 @@ describe('round scorecard', () => {
     expect(playerOneHoles?.[0]?.text()).toContain('Running total0')
     expect(playerOneHoles?.[1]?.text()).toContain('Hole points3')
     expect(playerOneHoles?.[1]?.text()).toContain('Running total3')
-    expect(wrapper.find('.final-totals').text()).toContain('19 points')
-    expect(wrapper.find('.final-totals').text()).toContain(
-      new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(9.5),
-    )
     expect(wrapper.find('.scorecard-scroll').attributes('tabindex')).toBe('0')
+    await wrapper.findAll('nav button')[0]!.trigger('click')
+    expect(wrapper.find('.final-totals').exists()).toBe(true)
   })
 
-  it('omits settlement projections when no cash value is configured', () => {
+  it('omits settlement projections when no cash value is configured', async () => {
     const wrapper = mountScorecard(createCompleteRound(null))
 
+    expect(wrapper.text()).not.toContain('Settlement projection')
+    await wrapper.findAll('nav button')[1]!.trigger('click')
     expect(wrapper.text()).not.toContain('Settlement projection')
     expect(wrapper.findAll('thead th')).toHaveLength(20)
   })
 
   it('opens the selected completed hole for editing', async () => {
     const wrapper = mountScorecard(createCompleteRound())
+    await wrapper.findAll('nav button')[1]!.trigger('click')
     const button = wrapper.findAll('button').find((item) => item.text() === 'Edit hole 3')!
     await button.trigger('click')
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { draftForHole, MAX_GROSS_SCORE } from '@/domain/scoring'
 import type { HoleDraft } from '@/domain/round'
@@ -9,6 +9,7 @@ const route = useRoute()
 const router = useRouter()
 const store = useRoundsStore()
 const routeError = ref('')
+const activeView = ref<'entry' | 'results'>('entry')
 const sessionId = computed(() => {
   const value = route.query.sessionId
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '')
@@ -55,6 +56,7 @@ watch(
   [sessionId, () => round.value?.activeHoleNumber],
   async ([id]) => {
     routeError.value = ''
+    activeView.value = 'entry'
     if (!id || store.activeRoundId !== id || !round.value) {
       routeError.value = 'Open a saved round from the landing page to continue.'
       return
@@ -78,12 +80,20 @@ function choiceChanged() {
   saveDraft()
 }
 
+async function showView(view: 'entry' | 'results') {
+  activeView.value = view
+  await nextTick()
+  document.getElementById('play-view-heading')?.focus()
+}
+
 async function confirmHole() {
   if (!hole.value || !round.value || !saveDraft()) return
   const id = round.value.id
   if (!store.confirmHole(id, hole.value.holeNumber)) return
   if (store.getRound(id)?.status === 'complete') {
     await router.push({ name: 'ScorecardPlaceholder', query: { sessionId: id } })
+  } else {
+    await showView('results')
   }
 }
 
@@ -112,7 +122,7 @@ async function showScorecard() {
     <p v-if="store.error" class="message status-error" role="alert">{{ store.error }}</p>
     <p v-else class="message" role="status">Hole drafts are saved in this browser.</p>
 
-    <div class="card play-section">
+    <div class="card hole-context">
       <div class="form-field">
         <label for="hole-selector">View hole</label>
         <select id="hole-selector" :value="hole.holeNumber" @change="selectHole">
@@ -126,42 +136,53 @@ async function showScorecard() {
           </option>
         </select>
       </div>
-      <p><strong>Wolf:</strong> {{ wolf?.name }}</p>
-      <p><strong>Next Wolf:</strong> {{ nextWolf?.name ?? 'Round ends after this hole' }}</p>
-      <p>
-        Wolf tees {{ round.rules?.wolfTeePosition }}.
-        {{
-          round.rules?.wolfTeePosition === 'first'
-            ? 'Choose a partner or Solo after the Wolf tees and before the others.'
-            : 'Choose a partner or Solo after the other players tee and before the Wolf.'
-        }}
-        Blind must be called before anyone tees.
-      </p>
+      <div>
+        <p><strong>Wolf:</strong> {{ wolf?.name }}</p>
+        <p><strong>Next Wolf:</strong> {{ nextWolf?.name ?? 'Round ends after this hole' }}</p>
+      </div>
     </div>
 
-    <form class="card play-section" @submit.prevent="confirmHole">
+    <nav class="view-switcher" aria-label="Hole views">
+      <button type="button" :class="{ 'button-outline': activeView !== 'entry' }"
+        :aria-pressed="activeView === 'entry'" @click="showView('entry')">Hole entry</button>
+      <button type="button" :class="{ 'button-outline': activeView !== 'results' }"
+        :aria-pressed="activeView === 'results'" @click="showView('results')">Results and totals</button>
+    </nav>
+
+    <form v-if="activeView === 'entry'" class="card play-section" @submit.prevent="confirmHole">
+      <h2 id="play-view-heading" tabindex="-1">Hole entry</h2>
       <fieldset>
         <legend>Wolf's choice</legend>
-        <p>Choice: {{ draft.choice ?? 'Pending' }}</p>
-        <label class="choice">
-          <input v-model="draft.choice" type="radio" name="choice" value="partner" @change="choiceChanged" />
-          Partner
-        </label>
-        <label class="choice">
-          <input v-model="draft.choice" type="radio" name="choice" value="solo" @change="choiceChanged" />
-          Solo
-        </label>
-        <label class="choice">
-          <input
-            v-model="draft.choice"
-            type="radio"
-            name="choice"
-            value="blind"
-            :disabled="!canSelectBlind"
-            @change="choiceChanged"
-          />
-          Blind
-        </label>
+        <p class="help">
+          Wolf tees {{ round.rules?.wolfTeePosition }}.
+          {{
+            round.rules?.wolfTeePosition === 'first'
+              ? 'Choose a partner or Solo after the Wolf tees and before the others.'
+              : 'Choose a partner or Solo after the other players tee and before the Wolf.'
+          }}
+          Blind must be called before anyone tees.
+        </p>
+        <div class="choice-row">
+          <label class="choice">
+            <input v-model="draft.choice" type="radio" name="choice" value="partner" @change="choiceChanged" />
+            Partner
+          </label>
+          <label class="choice">
+            <input v-model="draft.choice" type="radio" name="choice" value="solo" @change="choiceChanged" />
+            Solo
+          </label>
+          <label class="choice">
+            <input
+              v-model="draft.choice"
+              type="radio"
+              name="choice"
+              value="blind"
+              :disabled="!canSelectBlind"
+              @change="choiceChanged"
+            />
+            Blind
+          </label>
+        </div>
         <p v-if="!canSelectBlind" class="help">Blind must be selected before any gross scores are entered.</p>
         <div v-if="draft.choice === 'partner'" class="form-field">
           <label for="partner">Partner</label>
@@ -177,23 +198,25 @@ async function showScorecard() {
       <fieldset>
         <legend>Gross strokes</legend>
         <p>Enter a whole number from 1 to {{ MAX_GROSS_SCORE }} for each player.</p>
-        <div v-for="player in round.players" :key="player.id" class="form-field">
-          <label :for="`score-${player.id}`">{{ player.name }} gross score</label>
-          <input
-            :id="`score-${player.id}`"
-            v-model="draft.grossScores[player.id]"
-            type="text"
-            inputmode="numeric"
-            autocomplete="off"
-            @input="saveDraft"
-          />
+        <div class="scores-grid">
+          <div v-for="player in round.players" :key="player.id" class="form-field">
+            <label :for="`score-${player.id}`">{{ player.name }} gross score</label>
+            <input
+              :id="`score-${player.id}`"
+              v-model="draft.grossScores[player.id]"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              @input="saveDraft"
+            />
+          </div>
         </div>
       </fieldset>
       <button type="submit">Confirm hole {{ hole.holeNumber }}</button>
     </form>
 
-    <section class="card play-section" aria-labelledby="results-heading">
-      <h2 id="results-heading">Hole result and running totals</h2>
+    <section v-else class="card play-section" aria-labelledby="play-view-heading">
+      <h2 id="play-view-heading" tabindex="-1">Hole result and running totals</h2>
       <p><strong>Result:</strong> {{ resultLabel }}</p>
       <p v-if="hole.outcome && hole.outcome.carryoverPoints">
         Carryover: {{ hole.outcome.carryoverPoints }}
@@ -237,11 +260,16 @@ async function showScorecard() {
 
 <style scoped>
 .play-page, .play-section { display: grid; gap: var(--space-4); }
-.play-section p, .play-section h2, header p { margin-bottom: 0; }
+.play-section p, .play-section h2, .hole-context p, header p { margin-bottom: 0; }
 .eyebrow { color: var(--color-primary); font-size: var(--font-size-sm); font-weight: 700; text-transform: uppercase; }
 legend { font-size: var(--font-size-lg); font-weight: 700; margin-bottom: var(--space-2); }
+.hole-context { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); align-items: end; gap: var(--space-3); }
+.hole-context .form-field, .play-section fieldset, .scores-grid .form-field { margin-bottom: 0; }
+.view-switcher, .choice-row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+.choice-row { margin-top: var(--space-2); }
+.scores-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-2); }
 .choice { display: flex; align-items: center; gap: var(--space-2); }
-.choice input { width: 1.25rem; min-height: 1.25rem; accent-color: var(--color-primary); }
+.choice input { width: 1.25rem; min-width: 1.25rem; min-height: 1.25rem; accent-color: var(--color-primary); }
 .help { color: var(--color-text-muted); font-size: var(--font-size-sm); }
 .totals { margin: 0; padding-left: var(--space-6); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }

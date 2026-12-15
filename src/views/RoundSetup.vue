@@ -18,6 +18,21 @@ const hasSubmitted = ref(false)
 const confirmStart = ref(false)
 const confirmError = ref('')
 const routeError = ref('')
+const steps = ['Players', 'Scoring points', 'Other rules', 'Review'] as const
+const currentStep = ref(0)
+const pointFields = new Set([
+  'partnerWinPoints',
+  'partnerLossPoints',
+  'soloWinPoints',
+  'soloLossPoints',
+  'blindWinPoints',
+  'blindLossPoints',
+])
+
+function stepForField(field: string) {
+  if (field.startsWith('player-')) return 0
+  return pointFields.has(field) ? 1 : 2
+}
 
 const sessionId = computed(() => {
   const value = route.query.sessionId
@@ -34,7 +49,9 @@ const validation = computed(() => {
   })
 })
 const visibleErrors = computed(() => (hasSubmitted.value ? validation.value.errors : {}))
-const errorSummary = computed(() => Object.values(visibleErrors.value).join(' '))
+const currentErrors = computed(() =>
+  Object.entries(visibleErrors.value).filter(([field]) => stepForField(field) === currentStep.value),
+)
 
 function routeNameForStatus(status: 'setup' | 'in-progress' | 'complete') {
   return status === 'setup'
@@ -49,7 +66,9 @@ watch(
   async (id) => {
     routeError.value = ''
     confirmStart.value = false
+    confirmError.value = ''
     hasSubmitted.value = false
+    currentStep.value = 0
     if (!id || roundsStore.activeRoundId !== id) {
       routeError.value = 'Open a session from the landing page before viewing its setup.'
       return
@@ -79,14 +98,31 @@ function persistDraft(): boolean {
   return roundsStore.updateSetupDraft(current.id, players.value, draft.value)
 }
 
+async function changeStep(step: number) {
+  currentStep.value = step
+  await nextTick()
+  document.getElementById('setup-step-heading')?.focus()
+}
+
+async function submitSetup() {
+  if (currentStep.value < steps.length - 1) {
+    await changeStep(currentStep.value + 1)
+    return
+  }
+  await startRound()
+}
+
 async function startRound() {
   hasSubmitted.value = true
   confirmError.value = ''
   persistDraft()
   const result = validation.value
   if (!result.value) {
-    const firstInvalid = Object.keys(result.errors)[0]
+    const firstInvalid = Object.keys(result.errors).sort(
+      (left, right) => stepForField(left) - stepForField(right),
+    )[0]
     if (firstInvalid) {
+      currentStep.value = stepForField(firstInvalid)
       await nextTick()
       const focusId =
         firstInvalid === 'wolfTeePosition'
@@ -138,9 +174,13 @@ function displayTieRule(value: string) {
       Setup changes are saved in this browser profile as you edit.
     </p>
 
-    <form class="setup-form" @submit.prevent="startRound">
-      <section class="card setup-section" aria-labelledby="players-heading">
-        <h2 id="players-heading">Players and tee order</h2>
+    <p class="step-progress" aria-live="polite">
+      Step {{ currentStep + 1 }} of {{ steps.length }}: {{ steps[currentStep] }}
+    </p>
+
+    <form class="setup-form" @submit.prevent="submitSetup">
+      <section v-if="currentStep === 0" class="card setup-section" aria-labelledby="setup-step-heading">
+        <h2 id="setup-step-heading" tabindex="-1">Players and tee order</h2>
         <p>Enter four different player names. Their order sets the Wolf rotation.</p>
         <div class="player-grid">
           <div v-for="(player, index) in players" :key="player.id" class="form-field">
@@ -165,57 +205,10 @@ function displayTieRule(value: string) {
         </div>
       </section>
 
-      <section class="card setup-section" aria-labelledby="rules-heading">
-        <h2 id="rules-heading">Round rules</h2>
+      <section v-else-if="currentStep === 1" class="card setup-section" aria-labelledby="setup-step-heading">
+        <h2 id="setup-step-heading" tabindex="-1">Scoring points</h2>
 
-        <fieldset
-          class="form-field"
-          :aria-invalid="Boolean(visibleErrors.wolfTeePosition)"
-          :aria-describedby="visibleErrors.wolfTeePosition ? 'wolfTeePosition-error' : 'wolf-tee-help'"
-        >
-          <legend>When does the Wolf tee?</legend>
-          <div class="choice-row">
-            <label class="choice-option">
-              <input
-                id="wolfTeePosition-first"
-                v-model="draft.wolfTeePosition"
-                aria-describedby="wolf-tee-help"
-                name="wolfTeePosition"
-                type="radio"
-                value="first"
-                :aria-invalid="Boolean(visibleErrors.wolfTeePosition)"
-                @change="persistDraft"
-              />
-              First
-            </label>
-            <label class="choice-option">
-              <input
-                id="wolfTeePosition-last"
-                v-model="draft.wolfTeePosition"
-                aria-describedby="wolf-tee-help"
-                name="wolfTeePosition"
-                type="radio"
-                value="last"
-                :aria-invalid="Boolean(visibleErrors.wolfTeePosition)"
-                @change="persistDraft"
-              />
-              Last
-            </label>
-          </div>
-          <p id="wolf-tee-help" class="field-help">
-            When first, the Wolf chooses after teeing and before the others. When last, the Wolf
-            chooses after the first three players tee.
-          </p>
-          <p v-if="visibleErrors.wolfTeePosition" id="wolfTeePosition-error" class="field-error">
-            {{ visibleErrors.wolfTeePosition }}
-          </p>
-        </fieldset>
-
-        <fieldset
-          class="form-field"
-          :aria-invalid="Boolean(visibleErrors.tieRule)"
-          :aria-describedby="visibleErrors.tieRule ? 'tieRule-error' : undefined"
-        >
+        <fieldset class="form-field">
           <legend>Points</legend>
           <div class="point-grid">
             <div class="form-field">
@@ -311,7 +304,58 @@ function displayTieRule(value: string) {
           </div>
         </fieldset>
 
-        <fieldset class="form-field">
+      </section>
+
+      <section v-else-if="currentStep === 2" class="card setup-section" aria-labelledby="setup-step-heading">
+        <h2 id="setup-step-heading" tabindex="-1">Other rules</h2>
+        <fieldset
+          class="form-field"
+          :aria-invalid="Boolean(visibleErrors.wolfTeePosition)"
+          :aria-describedby="visibleErrors.wolfTeePosition ? 'wolfTeePosition-error' : 'wolf-tee-help'"
+        >
+          <legend>When does the Wolf tee?</legend>
+          <div class="choice-row">
+            <label class="choice-option">
+              <input
+                id="wolfTeePosition-first"
+                v-model="draft.wolfTeePosition"
+                :aria-describedby="visibleErrors.wolfTeePosition ? 'wolf-tee-help wolfTeePosition-error' : 'wolf-tee-help'"
+                name="wolfTeePosition"
+                type="radio"
+                value="first"
+                :aria-invalid="Boolean(visibleErrors.wolfTeePosition)"
+                @change="persistDraft"
+              />
+              First
+            </label>
+            <label class="choice-option">
+              <input
+                id="wolfTeePosition-last"
+                v-model="draft.wolfTeePosition"
+                :aria-describedby="visibleErrors.wolfTeePosition ? 'wolf-tee-help wolfTeePosition-error' : 'wolf-tee-help'"
+                name="wolfTeePosition"
+                type="radio"
+                value="last"
+                :aria-invalid="Boolean(visibleErrors.wolfTeePosition)"
+                @change="persistDraft"
+              />
+              Last
+            </label>
+          </div>
+          <p id="wolf-tee-help" class="field-help">
+            When first, the Wolf chooses after teeing and before the others. When last, the Wolf
+            chooses after the first three players tee.
+          </p>
+          <p v-if="visibleErrors.wolfTeePosition" id="wolfTeePosition-error" class="field-error">
+            {{ visibleErrors.wolfTeePosition }}
+          </p>
+        </fieldset>
+
+        <fieldset
+          class="form-field"
+          :aria-invalid="Boolean(visibleErrors.tieRule)"
+          :aria-describedby="visibleErrors.tieRule ? 'tieRule-error' : undefined"
+        >
           <legend>Tie behavior</legend>
           <div class="choice-row">
             <label class="choice-option">
@@ -322,6 +366,7 @@ function displayTieRule(value: string) {
                 type="radio"
                 value="no-points"
                 :aria-invalid="Boolean(visibleErrors.tieRule)"
+                :aria-describedby="visibleErrors.tieRule ? 'tieRule-error' : undefined"
                 @change="persistDraft"
               />
               No points
@@ -334,6 +379,7 @@ function displayTieRule(value: string) {
                 type="radio"
                 value="carry"
                 :aria-invalid="Boolean(visibleErrors.tieRule)"
+                :aria-describedby="visibleErrors.tieRule ? 'tieRule-error' : undefined"
                 @change="persistDraft"
               />
               Carry points over
@@ -378,9 +424,10 @@ function displayTieRule(value: string) {
         </div>
       </section>
 
-      <section class="card setup-section" aria-labelledby="summary-heading">
-        <h2 id="summary-heading">Review setup</h2>
+      <section v-else class="card setup-section" aria-labelledby="setup-step-heading">
+        <h2 id="setup-step-heading" tabindex="-1">Review setup</h2>
         <dl class="rules-summary">
+          <div><dt>Players in tee order</dt><dd>{{ players.map((player) => displayOrUnset(player.name)).join(', ') }}</dd></div>
           <div><dt>Wolf tees</dt><dd>{{ displayOrUnset(draft.wolfTeePosition) }}</dd></div>
           <div><dt>Partnered win / loss</dt><dd>{{ displayOrUnset(draft.partnerWinPoints) }} / {{ displayOrUnset(draft.partnerLossPoints) }} points</dd></div>
           <div><dt>Solo win / loss</dt><dd>{{ displayOrUnset(draft.soloWinPoints) }} / {{ displayOrUnset(draft.soloLossPoints) }} points</dd></div>
@@ -401,11 +448,16 @@ function displayTieRule(value: string) {
           I have reviewed these players and rules and want to start this round.
         </label>
         <p v-if="confirmError" class="field-error" role="alert">{{ confirmError }}</p>
-        <p v-if="hasSubmitted && Object.keys(visibleErrors).length" class="message status-error" role="alert">
-          Correct the highlighted setup fields before starting. {{ errorSummary }}
-        </p>
-        <button type="submit">Start 18-hole round</button>
       </section>
+      <p v-if="currentErrors.length" class="message status-error" role="alert">
+        Correct the highlighted setup fields before starting. {{ currentErrors.map(([, message]) => message).join(' ') }}
+      </p>
+      <div class="setup-actions">
+        <button v-if="currentStep > 0" type="button" class="button-outline" @click="changeStep(currentStep - 1)">
+          Back
+        </button>
+        <button type="submit">{{ currentStep === steps.length - 1 ? 'Start 18-hole round' : 'Next' }}</button>
+      </div>
     </form>
   </section>
 
@@ -446,6 +498,18 @@ function displayTieRule(value: string) {
   gap: var(--space-4);
 }
 
+.step-progress {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+
+.setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
 .setup-section h2,
 .setup-section p {
   margin-bottom: 0;
@@ -457,6 +521,11 @@ function displayTieRule(value: string) {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: var(--space-3);
+}
+
+.player-grid,
+.point-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .player-grid .form-field,
@@ -519,10 +588,6 @@ function displayTieRule(value: string) {
 
 .rules-summary dd {
   margin: 0;
-}
-
-button[type='submit'] {
-  justify-self: start;
 }
 
 @media (max-width: 380px) {

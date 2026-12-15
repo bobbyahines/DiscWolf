@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRoundsStore } from '@/stores/rounds'
 
@@ -7,6 +7,7 @@ const route = useRoute()
 const router = useRouter()
 const roundsStore = useRoundsStore()
 const routeError = ref('')
+const scorecardView = ref<'totals' | 'details'>('totals')
 const sessionId = computed(() => {
   const value = route.query.sessionId
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '')
@@ -83,10 +84,17 @@ async function editHole(holeNumber: number) {
   await router.push({ name: 'PlayPlaceholder', query: { sessionId: round.value.id } })
 }
 
+async function showScorecardView(view: 'totals' | 'details') {
+  scorecardView.value = view
+  await nextTick()
+  document.getElementById('scorecard-view-heading')?.focus()
+}
+
 watch(
   [sessionId, isScorecard],
   async ([id, scorecard]) => {
     routeError.value = ''
+    scorecardView.value = 'totals'
     if (!id || roundsStore.activeRoundId !== id) {
       routeError.value = 'Open a saved round from the landing page to continue.'
       return
@@ -127,8 +135,14 @@ watch(
       <p>Session: <strong>{{ round.id }}</strong></p>
     </header>
 
-    <section class="card scorecard-summary" aria-labelledby="final-totals-heading">
-      <h2 id="final-totals-heading">Final points</h2>
+    <p v-if="roundsStore.error" class="message status-error" role="alert">{{ roundsStore.error }}</p>
+    <nav class="scorecard-views" aria-label="Scorecard views">
+      <button type="button" :class="{ 'button-outline': scorecardView !== 'totals' }" :aria-pressed="scorecardView === 'totals'" @click="showScorecardView('totals')">Final totals</button>
+      <button type="button" :class="{ 'button-outline': scorecardView !== 'details' }" :aria-pressed="scorecardView === 'details'" @click="showScorecardView('details')">Hole details</button>
+    </nav>
+
+    <section v-if="scorecardView === 'totals'" class="card scorecard-summary" aria-labelledby="scorecard-view-heading">
+      <h2 id="scorecard-view-heading" tabindex="-1">Final points</h2>
       <ul class="final-totals">
         <li v-for="player in round.players" :key="player.id">
           <strong>{{ player.name }}</strong>
@@ -144,7 +158,8 @@ watch(
       </p>
     </section>
 
-    <p v-if="roundsStore.error" class="message status-error" role="alert">{{ roundsStore.error }}</p>
+    <section v-else class="scorecard-details" aria-labelledby="scorecard-view-heading">
+    <h2 id="scorecard-view-heading" tabindex="-1">Hole-by-hole details</h2>
     <div
       class="table-scroll scorecard-scroll"
       role="region"
@@ -234,6 +249,7 @@ watch(
         </tbody>
       </table>
     </div>
+    </section>
 
     <RouterLink class="button button-outline scorecard-back-link" :to="{ name: 'Landing' }">
       Back to landing
@@ -328,6 +344,22 @@ watch(
 .scorecard-summary {
   display: grid;
   gap: var(--space-3);
+}
+
+.scorecard-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.scorecard-details {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.scorecard-details h2 {
+  margin-bottom: 0;
 }
 
 .scorecard-summary h2 {
