@@ -17,8 +17,8 @@
     "vue-router": "^5.6.1"
   },
   "devDependencies": {
-    "@tsconfig/node26": "^26.0.2",
-    "@types/node": "^26.6.11",
+    "@tsconfig/node24": "^24.0.6",
+    "@types/node": "^25.9.3",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
